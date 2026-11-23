@@ -1,0 +1,31 @@
+{
+  "name": "Weekly company watchlist",
+  "graph": {
+    "nodes": [
+      {"id": "n1", "type": "trigger.schedule", "config": {"cron": "30 3 * * 1"}},
+      {"id": "n2", "type": "action.http", "config": {"method": "GET", "url": "https://api.ashbyhq.com/posting-api/job-board/sarvam", "list_key": "jobs", "keep_fields": ["title", "location", "employmentType", "isRemote", "jobUrl"]}},
+      {"id": "n3", "type": "action.http", "config": {"method": "GET", "url": "https://boards-api.greenhouse.io/v1/boards/razorpaysoftwareprivatelimited/jobs", "list_key": "jobs", "keep_fields": ["title", "location", "absolute_url"]}},
+      {"id": "n4", "type": "action.http", "config": {"method": "GET", "url": "https://boards-api.greenhouse.io/v1/boards/groww/jobs", "list_key": "jobs", "keep_fields": ["title", "location", "absolute_url"]}},
+      {"id": "n5", "type": "action.http", "config": {"method": "GET", "url": "https://boards-api.greenhouse.io/v1/boards/hackerrank/jobs", "list_key": "jobs", "keep_fields": ["title", "location", "absolute_url"]}},
+      {"id": "n6", "type": "action.http", "config": {"method": "GET", "url": "https://api.ashbyhq.com/posting-api/job-board/atlan", "list_key": "jobs", "keep_fields": ["title", "location", "employmentType", "isRemote", "jobUrl"]}},
+      {"id": "n7", "type": "action.http", "config": {"method": "GET", "url": "https://api.ashbyhq.com/posting-api/job-board/composio", "list_key": "jobs", "keep_fields": ["title", "location", "employmentType", "isRemote", "jobUrl"]}},
+      {"id": "n8", "type": "llm.prompt", "config": {
+                       "prompt": "You help Sumedha find jobs. She is a fresher Python backend and AI developer in India with 0 -3 years of work experience. Her projects use FastAPI, Redis, PostgreSQL, Docker, AWS, Next.js, LLM workflows and LLM evals. She has an M.Com in Finance. She can work remotely or move to Bengaluru.\n\nBelow are the current open jobs at 6 companies she wants to work for. Rank the 6 roles that suit her best, even if none is perfect.\n\nGive each pick one label:\n- Good fit: intern, junior, associate, analyst or entry-level role in engineering, AI, data, evaluation or finance-and-tech, in India or remote.\n- Stretch: a mid-level role where her skills match well.\n- Long shot: one of the closest remaining options.\nNever pick sales roles or roles located only outside India.\n\nFor each pick, write: the label, the company, the title, the location, one line on why it fits her, and the job link copied exactly as given.\n\nSarvam AI: {{n2.output.body.jobs}}\n\nRazorpay: {{n3.output.body.jobs}}\n\nGroww: {{n4.output.body.jobs}}\n\nHackerRank: {{n5.output.body.jobs}}\n\nAtlan: {{n6.output.body.jobs}}\n\nComposio: {{n7.output.body.jobs}}",
+        "output_schema": {"digest": "str"},
+        "max_tokens": 2500
+      }},
+      {"id": "n9", "type": "action.email", "config": {
+        "to": "sumedha.hundekar31@gmail.com",
+        "subject": "Your weekly company watchlist",
+        "body": "{{n8.output.json.digest}}\n\nFrom the public job boards of Sarvam AI, Razorpay, Groww, HackerRank, Atlan and Composio."
+      }}
+    ],
+    "edges": [
+      {"source": "n1", "target": "n2"}, {"source": "n1", "target": "n3"}, {"source": "n1", "target": "n4"},
+      {"source": "n1", "target": "n5"}, {"source": "n1", "target": "n6"}, {"source": "n1", "target": "n7"},
+      {"source": "n2", "target": "n8"}, {"source": "n3", "target": "n8"}, {"source": "n4", "target": "n8"},
+      {"source": "n5", "target": "n8"}, {"source": "n6", "target": "n8"}, {"source": "n7", "target": "n8"},
+      {"source": "n8", "target": "n9"}
+    ]
+  }
+}

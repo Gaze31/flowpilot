@@ -37,11 +37,46 @@ import { StepNode, type StepData } from "./StepNode";
 const nodeTypes = { step: StepNode };
 const EDGE_STYLE = { stroke: "#a1a1aa", strokeWidth: 2 };
 
+// Steps without a saved position go in columns by depth: one column right of their deepest parent,
+// stacked and centered within the column, so parallel steps show up side by side.
+function autoLayout(workflow: Workflow): Record<string, { x: number; y: number }> {
+  const parents: Record<string, string[]> = {};
+  for (const n of workflow.graph.nodes) parents[n.id] = [];
+  for (const e of workflow.graph.edges) parents[e.target]?.push(e.source);
+
+  const depth: Record<string, number> = {};
+  const depthOf = (id: string, seen: Set<string> = new Set()): number => {
+    if (depth[id] !== undefined) return depth[id];
+    if (seen.has(id)) return 0; // a loop; the backend rejects these anyway
+    seen.add(id);
+    const ps = parents[id] ?? [];
+    depth[id] = ps.length === 0 ? 0 : Math.max(...ps.map((p) => depthOf(p, seen))) + 1;
+    return depth[id];
+  };
+
+  const columnSize: Record<number, number> = {};
+  for (const n of workflow.graph.nodes) {
+    const d = depthOf(n.id);
+    columnSize[d] = (columnSize[d] ?? 0) + 1;
+  }
+
+  const placed: Record<number, number> = {};
+  const positions: Record<string, { x: number; y: number }> = {};
+  for (const n of workflow.graph.nodes) {
+    const d = depth[n.id];
+    const row = placed[d] ?? 0;
+    placed[d] = row + 1;
+    positions[n.id] = { x: d * 300, y: (row - (columnSize[d] - 1) / 2) * 110 };
+  }
+  return positions;
+}
+
 function toCanvas(workflow: Workflow): { nodes: Node[]; edges: Edge[] } {
-  const nodes: Node[] = workflow.graph.nodes.map((n, i) => ({
+  const auto = autoLayout(workflow);
+  const nodes: Node[] = workflow.graph.nodes.map((n) => ({
     id: n.id,
     type: "step",
-    position: n.position ?? { x: i * 300, y: 0 },
+    position: n.position ?? auto[n.id],
     data: { stepType: n.type, stepId: n.id, config: n.config },
   }));
   const edges: Edge[] = workflow.graph.edges.map((e) => ({

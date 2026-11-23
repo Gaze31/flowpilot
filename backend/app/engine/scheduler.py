@@ -54,9 +54,8 @@ async def fire_due_workflows(db: AsyncSession, now: datetime) -> list[uuid.UUID]
 
         run = Run(workflow_id=wf.id, trigger="schedule")
         db.add(run)
-        await db.flush()
-        await queue.enqueue_run(run.id)
         await db.commit()
+        await queue.enqueue_run(run.id)
         started.append(run.id)
 
     return started

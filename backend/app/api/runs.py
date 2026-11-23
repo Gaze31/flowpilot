@@ -20,7 +20,7 @@ from app.db.session import get_db
 from app.engine import queue
 from app.engine.graph import topological_sort
 from app.errors import NotFound
-from app.models import Run
+from app.models import Run, RunStatus
 from app.schemas import RunDetail, RunOut
 
 router = APIRouter(tags=["runs"])
@@ -37,10 +37,16 @@ async def start_run(workflow_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
     topological_sort(wf.graph)  # raises CycleError -> 422 before anything is queued
     run = Run(workflow_id=wf.id, trigger="manual")
     db.add(run)
-    await db.flush()  # gives run.id without committing yet
-    await queue.enqueue_run(run.id)
-    await db.commit()  # only commit once it's safely on the queue
+    await db.commit()  # commit FIRST: a worker can take the id off the queue within milliseconds
     await db.refresh(run)
+    try:
+        await queue.enqueue_run(run.id)
+    except Exception:
+        # Saved but never queued: mark it failed instead of leaving it "queued" forever
+        run.status = RunStatus.FAILED
+        run.error = "could not put the run on the queue"
+        await db.commit()
+        raise
     return run
 
 
