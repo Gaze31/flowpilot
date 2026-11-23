@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.engine.graph import topological_sort  # noqa: F401
 from app.engine.nodes import get_node  # noqa: F401
+from app.engine.secrets import load_secrets, redact
 from app.engine.templating import render  # noqa: F401
 from app.errors import (
     NonRetryableError,
@@ -68,6 +69,7 @@ async def execute_run(db: AsyncSession, run_id: uuid.UUID, sleep: Sleep = asynci
     `sleep` is passed in so tests can replace it with a fake that doesn't really wait.
     """
     settings = get_settings()
+    secrets = load_secrets()
 
     # 1. Load the Run and its associated Workflow
     run = await db.get(Run, run_id)
@@ -110,20 +112,20 @@ async def execute_run(db: AsyncSession, run_id: uuid.UUID, sleep: Sleep = asynci
             started = time.perf_counter()
             try:
                 # Dynamically compile configuration values from previous node outputs
-                rendered_config = render(node.get("config", {}), context)
+                rendered_config = render(node.get("config", {}), {**context, "secrets": secrets})
                 output = await impl.run(rendered_config, context)
 
             except Exception as exc:
-                # Record EVERY failed execution attempt distinctly
+                # Record EVERY failed execution attempt distinctly (secrets replaced with ***)
                 await record_step(
                     db=db,
                     run=run,
                     node=node,
                     attempt=attempt,
                     status=StepStatus.FAILED,
-                    input_=rendered_config,
+                    input_=redact(rendered_config, secrets),
                     started=started,
-                    error=f"{type(exc).__name__}: {exc}",
+                    error=redact(f"{type(exc).__name__}: {exc}", secrets),
                 )
 
                 # Check if we have more retries left in the quota
@@ -133,25 +135,25 @@ async def execute_run(db: AsyncSession, run_id: uuid.UUID, sleep: Sleep = asynci
 
                 # Out of retries: Stop the workflow pipeline completely
                 run.status = RunStatus.FAILED
-                run.error = f"node {node_id} failed: {exc}"
+                run.error = redact(f"node {node_id} failed: {exc}", secrets)
                 run.finished_at = datetime.now(UTC)
                 await db.commit()
                 return run
 
             else:
-                # Successful execution trace recorded immediately
+                # Successful execution trace recorded immediately (secrets replaced with ***)
                 await record_step(
                     db=db,
                     run=run,
                     node=node,
                     attempt=attempt,
                     status=StepStatus.SUCCEEDED,
-                    input_=rendered_config,
+                    input_=redact(rendered_config, secrets),
                     started=started,
-                    output=output,
+                    output=redact(output, secrets),
                 )
 
-                # Cache the results inside context for downstream dependencies
+                # Cache the results inside context for downstream dependencies (real values, not saved)
                 context[node_id] = {"output": output}
                 break
 
