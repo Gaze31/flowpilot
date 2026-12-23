@@ -1,7 +1,7 @@
 """Trigger nodes: the first block of every workflow.
 
-trigger.manual   Done. Passes its `payload` config straight through as output.
-trigger.schedule TODO Week 3 (the node itself is trivial; the scheduler that fires it is the work).
+trigger.manual   Passes its `payload` config straight through as output.
+trigger.schedule Starts the workflow at set times. The scheduler process fires it.
 """
 
 from datetime import UTC, datetime

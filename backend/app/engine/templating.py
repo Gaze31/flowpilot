@@ -1,4 +1,4 @@
-"""Fill {{node_id.output.field}} placeholders with earlier nodes' outputs. WEEK 2 TODO.
+"""Fill {{node_id.output.field}} placeholders with earlier nodes' outputs.
 
 The context passed in looks like:
     {"n1": {"output": {"emails": ["Server down!", "Lunch?"], "count": 2}}}

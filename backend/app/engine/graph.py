@@ -58,15 +58,7 @@ def topological_sort(graph: dict[str, Any]) -> list[str]:
 
 
 def upstream_of(graph: dict[str, Any], node_id: str) -> set[str]:
-    """Return every node that `node_id` depends on, directly or indirectly.
-
-    Used in Week 2 to check a template only references nodes that run BEFORE it:
-    {{n4.output.x}} inside n2 is invalid if n4 runs after n2.
-
-    TODO (Week 1, after topological_sort): build a reverse map target -> [sources] and
-    walk it from node_id with a stack or BFS, collecting everything you reach.
-    Don't include node_id itself.
-    """
+    """Return every node that `node_id` depends on, directly or indirectly."""
     node_ids = {node["id"] for node in graph.get("nodes", [])}
     reverse_map = {nid: [] for nid in node_ids}
 

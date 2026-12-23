@@ -1,4 +1,4 @@
-"""The repear: puts runs back on the queue when the worker running them has died."""
+"""The reaper: puts runs back on the queue when the worker running them has died."""
 
 import logging
 import uuid
