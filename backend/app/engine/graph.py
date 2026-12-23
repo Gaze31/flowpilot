@@ -1,4 +1,4 @@
-"""Running order of a workflow. WEEK 1 TODO: this is the heart of the engine.
+"""Works out the running order of a workflow.
 
 A workflow is a DAG (directed acyclic graph): blocks are nodes, arrows are edges.
 To run it we need an order where every node comes AFTER all the nodes that feed into it.
@@ -12,31 +12,20 @@ That order is called a topological sort.
 If the graph has a loop (n2 -> n3 -> n2) there is no valid order: raise CycleError.
 """
 
-from collections import deque  # noqa: F401  (you'll want this)
+from collections import deque
 from typing import Any
 
-from app.errors import CycleError  # noqa: F401  (you'll raise this)
+from app.errors import CycleError
 
 
 def topological_sort(graph: dict[str, Any]) -> list[str]:
-    """Return node ids in a valid running order.
+    """Return node ids in a valid running order, using Kahn's algorithm.
 
-    `graph` looks like:
-        {"nodes": [{"id": "n1", ...}, {"id": "n2", ...}],
-         "edges": [{"source": "n1", "target": "n2"}]}
+    Count the arrows going into each node. Nodes with zero are ready to run.
+    After a node runs, lower the count of the nodes after it.
+    If some nodes never reach zero, there is a loop, so raise CycleError.
 
-    TODO (Week 1): implement Kahn's algorithm. Write it yourself; interviewers ask about this.
-      1. in_degree: for every node id, count how many edges point INTO it (start all at 0).
-         children: for every node id, the list of nodes it points to.
-      2. Put every node with in_degree 0 into a queue, in the order they appear in
-         graph["nodes"] (this makes the result deterministic, so tests can check it exactly).
-      3. While the queue isn't empty: pop from the left, append to `order`,
-         and for each child: in_degree[child] -= 1; if it hits 0, append the child to the queue.
-      4. If len(order) < number of nodes, some nodes were never freed: that means a cycle.
-         raise CycleError(f"workflow has a cycle involving: {sorted(stuck_node_ids)}")
-      5. return order
-
-    Complexity to say in interviews: O(V + E) time, O(V) extra space.
+    Time: O(V + E). Extra space: O(V + E).
     """
     node_ids = [node["id"] for node in graph.get("nodes", [])]
     in_degree = {node_id: 0 for node_id in node_ids}

@@ -1,3 +1,9 @@
+"""The worker process: takes runs off the queue and executes them.
+
+Start it with: python -m app.worker
+If a worker dies mid-run, the run id stays on the processing list and the reaper requeues it.
+"""
+
 import asyncio
 import logging
 from datetime import UTC, datetime

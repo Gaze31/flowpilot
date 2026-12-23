@@ -1,8 +1,4 @@
-"""Runs one workflow, node by node, with retries and a log of every attempt. WEEK 2 TODO.
-
-This is the file you'll be asked about most in interviews. The helpers at the top are done;
-execute_run() is yours.
-"""
+"""Runs one workflow, step by step, with retries and a log of every attempt."""
 
 import asyncio
 import time
