@@ -1,20 +1,26 @@
-"""The worker process: takes runs off the queue and executes them. WEEK 2 TODO.
-
-Start it with:  python -m app.worker
-In docker-compose it runs as its own service next to the API. Run 2 of them to see
-two runs execute at the same time (that's horizontal scaling, an interview favourite).
-If a worker dies mid-run, the run stays on the processing list and the reaper requeues it.
-"""
-
 import asyncio
 import logging
+from datetime import UTC, datetime
 
 from app.db.session import SessionLocal
 from app.engine.executor import execute_run
 from app.engine.providers import plug_in_providers
 from app.engine.queue import ack_run, dequeue_run
+from app.engine.secrets import load_secrets, redact
+from app.models import Run, RunStatus
 
 log = logging.getLogger("flowpilot.worker")
+
+
+async def mark_crashed(db, run_id, exc: Exception) -> None:
+    """Save a crashed run as FAILED, so it is not left RUNNING forever."""
+    await db.rollback()
+    run = await db.get(Run, run_id)
+    if run is not None and run.status not in (RunStatus.SUCCEEDED, RunStatus.FAILED):
+        run.status = RunStatus.FAILED
+        run.error = redact(f"crashed: {type(exc).__name__}: {exc}", load_secrets())
+        run.finished_at = datetime.now(UTC)
+        await db.commit()
 
 
 async def process_one(timeout: int = 5) -> bool:
@@ -30,8 +36,9 @@ async def process_one(timeout: int = 5) -> bool:
             log.info("starting run %s", run_id)
             await execute_run(db, run_id)
             log.info("finished run %s", run_id)
-        except Exception:
+        except Exception as exc:
             log.exception("run %s crashed", run_id)
+            await mark_crashed(db, run_id, exc)
         finally:
             await ack_run(run_id)
 
