@@ -51,6 +51,7 @@ class Graph(BaseModel):
 class WorkflowCreate(BaseModel):
     name: str = Field(min_length=1, max_length=120)
     graph: Graph
+    private: bool = False
 
 
 class WorkflowUpdate(BaseModel):
@@ -65,6 +66,7 @@ class WorkflowOut(BaseModel):
     graph: dict[str, Any]
     created_at: datetime
     updated_at: datetime
+    private: bool
 
 
 class StepRunOut(BaseModel):
