@@ -71,7 +71,7 @@ class HttpAction(Node):
         url = config["url"]
 
         async with httpx.AsyncClient(timeout=10.0, transport=_transport) as client:
-            response = await client.request(method, url, json=config.get("json"))
+            response = await client.request(method, url, json=config.get("json"), headers=config.get("headers"))
 
         if response.status_code >= 500:
             raise RuntimeError(f"server error{response.status_code} from {url}")
