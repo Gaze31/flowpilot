@@ -108,3 +108,12 @@ async def test_keep_fields_with_a_wrong_list_key_is_not_retryable():
     set_http_transport(fake_server(200, {"jobs": []}, seen))
     with pytest.raises(NonRetryableError):
         await HttpAction().run({"url": "https://example.com", "list_key": "results", "keep_fields": ["a"]}, {})
+
+
+async def test_headers_are_sent():
+    seen: list[httpx.Request] = []
+    set_http_transport(fake_server(200, {"ok": True}, seen))
+
+    await HttpAction().run({"url": "https://example.com", "headers": {"X-Support-Key": "abc"}}, {})
+
+    assert seen[0].headers["X-Support-Key"] == "abc"
