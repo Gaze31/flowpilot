@@ -2,7 +2,9 @@
 
 import json
 
-from evals.run_support_eval import MESSAGES, find_problems
+import pytest
+
+from evals.run_support_eval import EVALS_DIR, find_problems
 
 REFUND = {"id": 8, "message": "Money back?", "category": "refund", "needs_team": True}
 
@@ -26,6 +28,7 @@ def test_missing_reply_is_caught():
     assert find_problems(REFUND, None) == ["no reply"]
 
 
-def test_there_are_20_messages_with_different_ids():
-    messages = json.loads(MESSAGES.read_text())
-    assert len(messages) == len({m["id"] for m in messages}) == 20
+@pytest.mark.parametrize(("name", "count"), [("support_messages", 20), ("support_holdout", 10)])
+def test_every_message_has_its_own_id(name, count):
+    messages = json.loads((EVALS_DIR / f"{name}.json").read_text())
+    assert len(messages) == len({m["id"] for m in messages}) == count

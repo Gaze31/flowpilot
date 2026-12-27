@@ -1,7 +1,8 @@
-"""Eval for the support replies prompt: 20 customer messages, checked by simple rules.
+"""Eval for the support replies prompt: customer messages, checked by simple rules.
 
 Run from backend/ (uses the real Gemini key from backend/.env):
-    python -m evals.run_support_eval
+    python -m evals.run_support_eval                  (20 practice messages)
+    python -m evals.run_support_eval support_holdout  (10 messages never used to fix the prompt)
 
 The rules catch clear mistakes only. A person still has to read the replies.
 """
@@ -17,7 +18,6 @@ from app.engine.providers import plug_in_providers
 from app.engine.templating import render
 
 EVALS_DIR = Path(__file__).resolve().parent
-MESSAGES = EVALS_DIR / "support_messages.json"
 WORKFLOW = EVALS_DIR.parent.parent / "examples" / "support_replies.json"
 BATCH_SIZE = 5  # the real inbox also sends 5 at a time
 
@@ -63,13 +63,13 @@ async def ask(config: dict, batch: list[dict]) -> tuple[dict[int, dict], int]:
     return {draft["id"]: draft for draft in out["json"]["drafts"]}, out["tokens_used"]
 
 
-async def main() -> int:
+async def main(name: str) -> int:
     if not get_settings().llm_api_key:
         print("LLM_API_KEY is not set in backend/.env", file=sys.stderr)
         return 1
     plug_in_providers()
 
-    messages = json.loads(MESSAGES.read_text())
+    messages = json.loads((EVALS_DIR / f"{name}.json").read_text())
     workflow = json.loads(WORKFLOW.read_text())
     config = next(n["config"] for n in workflow["graph"]["nodes"] if n["type"] == "llm.prompt")
 
@@ -93,4 +93,5 @@ async def main() -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(asyncio.run(main()))
+    name = sys.argv[1] if len(sys.argv) > 1 else "support_messages"
+    sys.exit(asyncio.run(main(name)))
