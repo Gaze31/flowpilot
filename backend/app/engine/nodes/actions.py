@@ -70,7 +70,7 @@ class HttpAction(Node):
         method = config.get("method", "GET").upper()
         url = config["url"]
 
-        async with httpx.AsyncClient(timeout=10.0, transport=_transport) as client:
+        async with httpx.AsyncClient(timeout=config.get("timeout_seconds", 10.0), transport=_transport) as client:
             response = await client.request(method, url, json=config.get("json"), headers=config.get("headers"))
 
         if response.status_code >= 500:
