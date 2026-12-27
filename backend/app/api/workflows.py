@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.auth import require_api_key
+from app.api.auth import is_owner, require_api_key
 from app.db.session import get_db
 from app.errors import NotFound
 from app.models import Workflow
@@ -21,6 +21,12 @@ async def get_workflow_or_404(db: AsyncSession, workflow_id: uuid.UUID) -> Workf
         raise NotFound("workflow not found")
     return wf
 
+async def get_visible_workflow(db: AsyncSession, workflow_id: uuid.UUID, owner: bool) -> Workflow:
+    wf = await get_workflow_or_404(db, workflow_id)
+    if wf.private and not owner:
+        raise NotFound("workflow not found")
+    return wf
+
 
 @router.post(
     "",
@@ -29,7 +35,7 @@ async def get_workflow_or_404(db: AsyncSession, workflow_id: uuid.UUID) -> Workf
     dependencies=[Depends(require_api_key)],
 )
 async def create_workflow(body: WorkflowCreate, db: AsyncSession = Depends(get_db)):
-    wf = Workflow(name=body.name, graph=body.graph.model_dump())
+    wf = Workflow(name=body.name, graph=body.graph.model_dump(), private=body.private)
     db.add(wf)
     await db.commit()
     await db.refresh(wf)
@@ -37,14 +43,17 @@ async def create_workflow(body: WorkflowCreate, db: AsyncSession = Depends(get_d
 
 
 @router.get("", response_model=list[WorkflowOut])
-async def list_workflows(db: AsyncSession = Depends(get_db)):
-    result = await db.scalars(select(Workflow).order_by(Workflow.created_at.desc()))
+async def list_workflows(db: AsyncSession = Depends(get_db), owner: bool = Depends(is_owner)):
+    query = select(Workflow).order_by(Workflow.created_at.desc())
+    if not owner:
+        query = query.where(Workflow.private.is_(False))
+    result = await db.scalars(query)
     return result.all()
 
 
 @router.get("/{workflow_id}", response_model=WorkflowOut)
-async def get_workflow(workflow_id: uuid.UUID, db: AsyncSession = Depends(get_db)):
-    return await get_workflow_or_404(db, workflow_id)
+async def get_workflow(workflow_id: uuid.UUID, db: AsyncSession = Depends(get_db), owner: bool = Depends(is_owner)):
+    return await get_visible_workflow(db, workflow_id, owner)
 
 
 @router.patch("/{workflow_id}", response_model=WorkflowOut, dependencies=[Depends(require_api_key)])
