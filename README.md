@@ -6,7 +6,7 @@ You connect steps (a trigger, then an AI step, then an action), and FlowPilot wo
 
 Example workflow: *every morning, read my unread emails → AI picks the urgent ones → send me a summary.*
 
-![tests](https://img.shields.io/badge/tests-103%20passing-brightgreen)
+![tests](https://img.shields.io/badge/tests-123%20passing-brightgreen)
 
 ## Live demo
 
@@ -42,8 +42,10 @@ Reading is public. Creating, changing and running workflows need an API key, so 
 | Live run view and step inspector (input, output, attempt, time) | ✅ Done |
 | Frontend deployed on Vercel as a read-only demo | ✅ Done |
 | Evals for the LLM step (precision, recall, F1, holdout set) | ✅ Done |
+| Private workflows, hidden from the public demo | ✅ Done |
+| Support replies for my ticket booking app, live and running every hour | ✅ Done |
 
-**103 tests pass in GitHub Actions CI**, with lint and format checks on every push.
+**123 tests pass in GitHub Actions CI**, with lint and format checks on every push.
 
 ## How it works
 
@@ -140,6 +142,36 @@ Drag steps from the side panel, connect them, click a step to edit its settings,
 - **Run results stay out of saved data:** the green and red status lives in a display copy of the steps, so pressing Save can never write run results into the workflow.
 - **Latest run on page load:** a newer run started by the user always wins over the older one that loads in the background (no race).
 
+## Support replies for another app
+
+FlowPilot does a real job for my other project, a [ticket booking app](https://github.com/Gaze31/event-ticket-booking) on a different server. Once an hour, `examples/support_replies.json`:
+
+1. gets the new customer messages from the booking app,
+2. asks Gemini for a category and a draft reply for each one, using only the booking rules in the prompt,
+3. sends the drafts back.
+
+An admin of the booking app then fixes and approves each draft. **The AI never answers a customer on its own.**
+
+- **Private:** customer messages must not show up in the public demo, so this workflow has `"private": true`. Without the API key, the workflow and its runs return 404.
+- **Secrets:** the config holds `{{secrets.SUPPORT_KEY}}`, which is filled in only while the step runs. The step logs save `***`.
+- **Sleeping server:** the booking app is on a free plan and can take up to a minute to wake up, so these HTTP steps set `timeout_seconds` to 90.
+- **If the AI is down:** the step is tried 3 times. If the run still fails, the messages stay `new` in the booking app and the next run picks them up.
+
+**How good are the drafts?** I tested the prompt on 20 customer messages, fixed what was wrong, then ran 10 new messages I had not used for fixing.
+
+| Prompt | 20 practice messages, by rules | 20 practice messages, by reading | 10 unseen messages, by rules |
+|---|---|---|---|
+| First version | 16 | 14 | not run |
+| Current version | 20 | 19 | **8** |
+
+The rules check the category, the greeting, false promises ("your booking has been refunded") and whether the reply hands over to the team when it should.
+
+**What I learned:** the rules passed two wrong answers in the first version, such as "Yes" to 12 tickets in one booking, so I read every reply too. The current version still makes mistakes: asked if a photo of an ID on a phone is fine, it only repeated "bring a photo ID". That is why a person approves every reply.
+
+**Honest limits:** the sets are small, and each result is from one run.
+
+Run it: `cd backend && python -m evals.run_support_eval` (add `support_holdout` for the unseen messages)
+
 ## Measuring the LLM step (evals)
 
 The urgent-email step is only useful if it picks the right emails, so I measure it instead of guessing.
@@ -165,7 +197,7 @@ Run it: `cd backend && python -m evals.run_eval --prompt-file evals/prompts/urge
 cd backend
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements-dev.txt
-python -m pytest -q        # 103 passed (SQLite + fakes for Redis, the LLM, HTTP and email: no services or keys needed)
+python -m pytest -q        # 123 passed (SQLite + fakes for Redis, the LLM, HTTP and email: no services or keys needed)
 ```
 
 **Full stack with Docker**
