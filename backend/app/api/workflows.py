@@ -21,6 +21,7 @@ async def get_workflow_or_404(db: AsyncSession, workflow_id: uuid.UUID) -> Workf
         raise NotFound("workflow not found")
     return wf
 
+
 async def get_visible_workflow(db: AsyncSession, workflow_id: uuid.UUID, owner: bool) -> Workflow:
     wf = await get_workflow_or_404(db, workflow_id)
     if wf.private and not owner:
