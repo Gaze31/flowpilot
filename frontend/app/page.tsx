@@ -40,7 +40,7 @@ export default function Home() {
         </select>
       </header>
 
-      <div className="flex-1">
+      <div className="min-h-0 flex-1">
         {error && <p className="p-6 text-red-400">Could not load workflows: {error}</p>}
         {!error && !selected && <p className="p-6 text-zinc-400">Loading...</p>}
         {selected && <FlowCanvas key={selected.id} workflow={selected} />}
