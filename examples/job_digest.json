@@ -2,36 +2,103 @@
   "name": "Daily job digest",
   "graph": {
     "nodes": [
-      {"id": "n1", "type": "trigger.schedule", "config": {"cron": "30 3 * * *"}},
-      {"id": "n2", "type": "action.http", "config": {
-        "method": "GET",
-        "url": "https://himalayas.app/jobs/api/search?q=python&country=India&sort=recent",
-        "list_key": "jobs",
-        "keep_fields": ["title", "companyName", "excerpt", "seniority", "employmentType", "locationRestrictions", "minSalary", "maxSalary", "currency", "salaryPeriod", "applicationLink"]
-      }},
-      {"id": "n5", "type": "action.http", "config": {
-        "method": "GET",
-        "url": "https://himalayas.app/jobs/api/search?q=python&country=India&seniority=Entry-level&sort=recent",
-        "list_key": "jobs",
-        "keep_fields": ["title", "companyName", "excerpt", "seniority", "employmentType", "locationRestrictions", "minSalary", "maxSalary", "currency", "salaryPeriod", "applicationLink"]
-      }},
-      {"id": "n3", "type": "llm.prompt", "config": {
-        "prompt": "You help Sumedha find jobs. She is a fresher Python backend and AI developer in India with 0 -3 years of work experience. Her projects use FastAPI, Redis, PostgreSQL, Docker, AWS, Next.js, LLM workflows and LLM evals. She also has an M.Com in Finance and has worked with clients.\n\nBelow are two lists of jobs open to India. Rank the 5 roles that suit her best, even if none is perfect.\n\nGive each pick one label:\n- Good fit: entry-level, junior or intern role in software, backend, AI, automation or data, or paid AI coding or evaluation work.\n- Stretch: a mid-level role where her skills match well.\n- Long shot: one of the closest remaining options.\nNever pick roles that need a PhD, roles labelled senior, lead, staff, principal, director or manager, or job boards that repost other companies' jobs.\n\nFor each pick, write: the label, the title and company, the salary if given, one line on why it fits her, and the applicationLink copied exactly as given.\n\nAll levels: {{n2.output.body.jobs}}\n\nEntry-level: {{n5.output.body.jobs}}",
-        "output_schema": {"digest": "str"},
-        "max_tokens": 2000
-      }},
-      {"id": "n4", "type": "action.email", "config": {
-        "to": "sumedha.hundekar31@gmail.com",
-        "subject": "Your daily job picks",
-        "body": "{{n3.output.json.digest}}\n\nJobs from Himalayas (himalayas.app)"
-      }}
+      {
+        "id": "n1",
+        "type": "trigger.schedule",
+        "config": {
+          "cron": "30 3 * * *"
+        }
+      },
+      {
+        "id": "n2",
+        "type": "action.http",
+        "config": {
+          "method": "GET",
+          "url": "https://himalayas.app/jobs/api/search?q=python&country=India&sort=recent",
+          "list_key": "jobs",
+          "keep_fields": [
+            "title",
+            "companyName",
+            "excerpt",
+            "seniority",
+            "employmentType",
+            "locationRestrictions",
+            "minSalary",
+            "maxSalary",
+            "currency",
+            "salaryPeriod",
+            "applicationLink"
+          ]
+        }
+      },
+      {
+        "id": "n5",
+        "type": "action.http",
+        "config": {
+          "method": "GET",
+          "url": "https://himalayas.app/jobs/api/search?q=python&country=India&seniority=Entry-level&sort=recent",
+          "list_key": "jobs",
+          "keep_fields": [
+            "title",
+            "companyName",
+            "excerpt",
+            "seniority",
+            "employmentType",
+            "locationRestrictions",
+            "minSalary",
+            "maxSalary",
+            "currency",
+            "salaryPeriod",
+            "applicationLink"
+          ]
+        }
+      },
+      {
+        "id": "n3",
+        "type": "llm.prompt",
+        "config": {
+          "prompt": "You help Sumedha find jobs. She is a fresher Python backend and AI developer in India with 0 -3 years of work experience. Her projects use FastAPI, Redis, PostgreSQL, Docker, AWS, Next.js, LLM workflows and LLM evals. She also has an M.Com in Finance and has worked with clients.\n\nBelow are two lists of jobs open to India. Rank the 5 roles that suit her best, even if none is perfect.\n\nGive each pick one label:\n- Good fit: entry-level, junior or intern role in software, backend, AI, automation or data, or paid AI coding or evaluation work.\n- Stretch: a mid-level role where her skills match well.\n- Long shot: one of the closest remaining options.\nNever pick roles that need a PhD, roles labelled senior, lead, staff, principal, director or manager, or job boards that repost other companies' jobs.\n\nPut each pick in its own field, pick_1 (best) to pick_5. Each field is plain text, never JSON, with these four lines:\nLabel: Title at Company\nSalary: the numbers and currency copied exactly as given, or \"not given\"\nWhy: one short sentence on why it fits her\nApply: the applicationLink copied exactly as given\n\nNever pick the same job twice. If there are not enough jobs, write \"No more picks today\" in the fields that are left.\n\nAll levels: {{n2.output.body.jobs}}\n\nEntry-level: {{n5.output.body.jobs}}",
+          "output_schema": {
+            "pick_1": "str",
+            "pick_2": "str",
+            "pick_3": "str",
+            "pick_4": "str",
+            "pick_5": "str"
+          },
+          "max_tokens": 2000
+        }
+      },
+      {
+        "id": "n4",
+        "type": "action.email",
+        "config": {
+          "to": "sumedha.hundekar31@gmail.com",
+          "subject": "Your daily job picks",
+          "body": "1. {{n3.output.json.pick_1}}\n\n2. {{n3.output.json.pick_2}}\n\n3. {{n3.output.json.pick_3}}\n\n4. {{n3.output.json.pick_4}}\n\n5. {{n3.output.json.pick_5}}\n\nJobs from Himalayas (himalayas.app)"
+        }
+      }
     ],
     "edges": [
-      {"source": "n1", "target": "n2"},
-      {"source": "n1", "target": "n5"},
-      {"source": "n2", "target": "n3"},
-      {"source": "n5", "target": "n3"},
-      {"source": "n3", "target": "n4"}
+      {
+        "source": "n1",
+        "target": "n2"
+      },
+      {
+        "source": "n1",
+        "target": "n5"
+      },
+      {
+        "source": "n2",
+        "target": "n3"
+      },
+      {
+        "source": "n5",
+        "target": "n3"
+      },
+      {
+        "source": "n3",
+        "target": "n4"
+      }
     ]
   }
 }
