@@ -9,7 +9,7 @@ import pytest
 from app.core.config import DEFAULT_EMAIL_FROM, Settings, get_settings
 from app.engine import providers
 from app.engine.nodes import actions, llm
-from app.engine.providers import gemini_ask, log_email, parse_gemini, plug_in_providers, resend_email
+from app.engine.providers import gemini_ask, gemini_embed, log_email, parse_gemini, plug_in_providers, resend_email
 from app.errors import NonRetryableError
 
 
@@ -135,3 +135,24 @@ def test_resend_key_never_appears_in_logs(monkeypatch, caplog):
 
 def test_blank_email_from_falls_back_to_the_default():
     assert Settings(email_from="").email_from == DEFAULT_EMAIL_FROM
+
+
+async def test_gemini_embed_returns_one_list_of_numbers_per_text(monkeypatch):
+    sent = []
+
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, json={"embeddings": [{"values": [0.1, 0.2]}, {"values": [0.3, 0.4]}]})
+
+    use_resend_transport(monkeypatch, handler)
+
+    assert await gemini_embed(["first", "second"]) == [[0.1, 0.2], [0.3, 0.4]]
+    assert len(sent[0]["requests"]) == 2
+    assert sent[0]["requests"][0]["content"]["parts"][0]["text"] == "first"
+
+
+async def test_gemini_embed_stops_on_a_bad_key(monkeypatch):
+    use_resend_transport(monkeypatch, lambda request: httpx.Response(400, text="bad key"))
+
+    with pytest.raises(NonRetryableError):
+        await gemini_embed(["first"])

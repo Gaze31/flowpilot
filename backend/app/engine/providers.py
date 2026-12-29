@@ -18,6 +18,7 @@ log = logging.getLogger("flowpilot.providers")
 
 GEMINI_URL = "https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
 RESEND_URL = "https://api.resend.com/emails"
+GEMINI_EMBED_URL = "https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:batchEmbedContents"
 
 # Section 2
 
@@ -97,3 +98,31 @@ def plug_in_providers() -> None:
     else:
         set_email_sender(log_email)
         log.warning("RESEND_API_KEY is not set, so emails are only written to the log")
+
+
+# section 4
+async def gemini_embed(texts: list[str]) -> list[list[float]]:
+    """Turn each text into a list of numbers. Similar meaning gives similar numbers."""
+    settings = get_settings()
+    requests = []
+    for text in texts:
+        requests.append(
+            {
+                "model": "models/gemini-embedding-2",
+                "content": {"parts": [{"text": text}]},
+                "outputDimensionality": 768,
+            }
+        )
+
+    async with _http_client() as client:
+        response = await client.post(
+            GEMINI_EMBED_URL,
+            headers={"x-goog-api-key": settings.llm_api_key or ""},
+            json={"requests": requests},
+        )
+    if response.status_code >= 500:
+        raise RuntimeError(f"Gemini server error {response.status_code}: {response.text[:300]}")
+    if response.status_code >= 400:
+        raise NonRetryableError(f"Gemini rejected the request ({response.status_code}): {response.text[:300]}")
+
+    return [item["values"] for item in response.json()["embeddings"]]
