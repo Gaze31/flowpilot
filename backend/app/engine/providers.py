@@ -12,6 +12,7 @@ import httpx
 from app.core.config import get_settings
 from app.engine.nodes.actions import set_email_sender
 from app.engine.nodes.llm import set_llm_client
+from app.engine.nodes.search import set_embedder
 from app.errors import NonRetryableError
 
 log = logging.getLogger("flowpilot.providers")
@@ -89,6 +90,7 @@ def plug_in_providers() -> None:
     settings = get_settings()
     if settings.llm_api_key:
         set_llm_client(gemini_ask)
+        set_embedder(gemini_embed)
         log.info("LLM:Gemini, model %s", settings.llm_model)
     else:
         log.warning("LLM_API_KEY is not set, so llm.prompt steps will fail")
