@@ -25,15 +25,28 @@ class DocSearch(Node):
         if _embed is None:
             raise RuntimeError("no embedder configured: call set_embedder() first")
 
-        question = config["question"]
+        questions = config["question"]
+        if not isinstance(questions, list):
+            questions = [questions]
+        if "text_key" in config:
+            questions = [item[config["text_key"]] for item in questions]
+        if not questions:
+            return {"text": "", "matches": []}
+
         chunks = split_into_chunks(config["document"])
         if not chunks:
             raise NonRetryableError("the document is empty")
 
-        vectors = await _embed([question, *chunks])
-        closest = find_closest(vectors[0], chunks, vectors[1:], top=int(config.get("top", 3)))
+        vectors = await _embed([*questions, *chunks])
+        question_vectors = vectors[: len(questions)]
+        chunk_vectors = vectors[len(questions) :]
+
+        best: dict[str, float] = {}
+        for vector in question_vectors:
+            for score, chunk in find_closest(vector, chunks, chunk_vectors, top=int(config.get("top", 3))):
+                best[chunk] = max(score, best.get(chunk, score))
 
         return {
-            "text": "\n\n".join(chunk for _, chunk in closest),
-            "matches": [{"score": round(score, 2), "text": chunk} for score, chunk in closest],
+            "text": "\n\n".join(best),
+            "matches": [{"score": round(score, 2), "text": chunk} for chunk, score in best.items()],
         }

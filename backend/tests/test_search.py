@@ -36,3 +36,17 @@ async def test_fails_clearly_when_no_embedder_is_plugged_in():
 
     with pytest.raises(RuntimeError, match="no embedder"):
         await DocSearch().run({"document": DOCUMENT, "question": "How much?"}, {})
+
+
+async def test_searches_for_every_message_in_a_list():
+    messages = [{"id": 1, "message": "What does it cost?"}, {"id": 2, "message": "Which papers do I bring?"}]
+
+    out = await DocSearch().run({"document": DOCUMENT, "question": messages, "text_key": "message", "top": 1}, {})
+
+    assert out["text"] == "Prices: A ticket costs 100.\n\nEntry: Bring a photo ID."
+
+
+async def test_no_messages_means_nothing_to_search():
+    out = await DocSearch().run({"document": DOCUMENT, "question": [], "text_key": "message"}, {})
+
+    assert out == {"text": "", "matches": []}
